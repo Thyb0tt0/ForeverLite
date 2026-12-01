@@ -376,10 +376,10 @@ local function HasAnyAura(
         or GetAuraCacheKey(
             spellIDs
         )
-
-    -- Aura information is restricted during combat.
-    -- Use the last trustworthy state instead.
-    if UnitAffectingCombat("player") then
+    -- Preserve the last trustworthy aura state when
+    -- combat or encounter restrictions are active.
+    if UnitAffectingCombat("player")
+        or C_Secrets.ShouldAurasBeSecret() then
         local cachedState =
             auraStateCache[cacheKey]
 
@@ -1487,6 +1487,50 @@ local function AddSleepingBagReminder(reminders)
 end
 
 -- ------------------------------------------------------------
+-- Priest Shadowform
+-- ------------------------------------------------------------
+
+local SHADOWFORM_SPELL_ID = 15473
+local SHADOWFORM_ID = 28
+
+local function AddShadowformReminder(reminders)
+    if not C_SpellBook.IsSpellKnown(
+        SHADOWFORM_SPELL_ID
+    ) then
+        return
+    end
+
+    local currentForm = GetShapeshiftFormID()
+
+    -- Avoid restricted values.
+    if issecretvalue
+        and issecretvalue(currentForm) then
+        return
+    end
+
+    if currentForm == SHADOWFORM_ID then
+        return
+    end
+
+    local icon =
+        C_Spell.GetSpellTexture(
+            SHADOWFORM_SPELL_ID
+        )
+
+    if not icon then
+        return
+    end
+
+    table.insert(
+        reminders,
+        {
+            icon = icon,
+            label = "SHADOWFORM",
+        }
+    )
+end
+
+-- ------------------------------------------------------------
 -- Class reminders
 -- ------------------------------------------------------------
 
@@ -1510,6 +1554,8 @@ local function GetMissingReminders()
 
 
     if class == "PRIEST" then
+
+        AddShadowformReminder(reminders)
 
         AddSpellReminder(
             reminders,
@@ -1998,6 +2044,10 @@ eventFrame:RegisterEvent(
 
 eventFrame:RegisterEvent(
     "SPELLS_CHANGED"
+)
+
+eventFrame:RegisterEvent(
+    "UPDATE_SHAPESHIFT_FORM"
 )
 
 eventFrame:RegisterEvent(
